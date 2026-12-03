@@ -97,7 +97,12 @@
             "b42653048b3f39e8",
             "3fa36de74a10eac1",
             "f60de1529c423dee",
-            "f3c41b2acb15c9ea"
+            "f3c41b2acb15c9ea",
+            "410fae85b935188e",
+            "76bb2d2c5e83b1c8",
+            "6512d6df7c19cd50",
+            "4d8d95d5ddd203d6",
+            "91bffd76909dfa2f"
         ],
         "x": 104,
         "y": 399,
@@ -731,7 +736,8 @@
         "name": "common - mqtt - send",
         "links": [
             "0bf80703420c701e",
-            "6326830faa9d7246"
+            "6326830faa9d7246",
+            "6512d6df7c19cd50"
         ],
         "x": 145,
         "y": 500,
@@ -996,9 +1002,103 @@
         "y": 440,
         "wires": [
             [
-                "f60de1529c423dee"
+                "f60de1529c423dee",
+                "76bb2d2c5e83b1c8"
             ]
         ]
+    },
+    {
+        "id": "410fae85b935188e",
+        "type": "link in",
+        "z": "4bc72a1112cb448c",
+        "name": "common - boot - announce",
+        "links": [],
+        "x": 145,
+        "y": 500,
+        "wires": [
+            [
+                "76bb2d2c5e83b1c8"
+            ]
+        ],
+        "g": "9e3dbf7ae870765f"
+    },
+    {
+        "id": "4d8d95d5ddd203d6",
+        "type": "inject",
+        "z": "4bc72a1112cb448c",
+        "name": "boot announce",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "0.5",
+        "topic": "",
+        "payload": "boot",
+        "payloadType": "str",
+        "x": 265,
+        "y": 540,
+        "wires": [
+            [
+                "76bb2d2c5e83b1c8"
+            ]
+        ],
+        "g": "9e3dbf7ae870765f"
+    },
+    {
+        "id": "91bffd76909dfa2f",
+        "type": "status",
+        "z": "4bc72a1112cb448c",
+        "name": "boot mqtt",
+        "scope": [
+            "4f8fb9f9243e9939"
+        ],
+        "x": 265,
+        "y": 580,
+        "wires": [
+            [
+                "76bb2d2c5e83b1c8"
+            ]
+        ],
+        "g": "9e3dbf7ae870765f"
+    },
+    {
+        "id": "76bb2d2c5e83b1c8",
+        "type": "function",
+        "z": "4bc72a1112cb448c",
+        "name": "boot",
+        "func": "// Startup announcement: <topic> / data / boot / <source> = 1 while the startup pile is sent, then 0\n// (DKNR Domotic does not let repeated values and remote buttons of a starting source trigger scenes)\n// - start: Node-RED start, MQTT connected (status of the MQTT out node), MQTT settings applied\n//   (MQTT form saved) or msg.payload = 'start'\n//   (published at once, and again 3 s later in case the MQTT connection was not open yet)\n// - end: msg.payload = 'done' (startup pile sent, 5 s later to let the queues empty),\n//   or at the latest MAX after the start\nconst SOURCE = 'apsystems';\nconst MAX = 60000;\nconst GRACE = 5000;\n\nfunction publish(value) {\n    const mqtt = global.get('mqtt', 'default') || {};\n    if (!mqtt.enabled || typeof mqtt.topic !== 'string' || mqtt.topic === '') {\n\n        return;\n    }\n    node.send({\n        'topic': [mqtt.topic, 'data', 'boot', SOURCE].join('/'),\n        'payload': value,\n        'qos': 0,\n        'retain': false\n    });\n    node.status({ 'fill': value ? 'yellow' : 'green', 'shape': 'dot', 'text': value ? 'démarrage' : 'démarré' });\n}\n\nfunction end(delay) {\n    let state = context.get('boot', 'memoryOnly') || {};\n    clearTimeout(state.timer);\n    state.timer = setTimeout(() => {\n        let s = context.get('boot', 'memoryOnly') || {};\n        s.on = false;\n        context.set('boot', s, 'memoryOnly');\n        publish(0);\n    }, delay);\n    context.set('boot', state, 'memoryOnly');\n}\n\n// MQTT connection status (status node of the MQTT out node): announced once connected\nif (typeof msg.status === 'object' && msg.status !== null) {\n    if (msg.status.fill !== 'green') {\n\n        return null;\n    }\n}\n\nlet state = context.get('boot', 'memoryOnly') || {};\n\nif (msg.payload === 'done') {\n    if (state.on === true) {\n        end(GRACE);\n    }\n\n    return null;\n}\n\nstate.on = true;\ncontext.set('boot', state, 'memoryOnly');\npublish(1);\nsetTimeout(() => publish(1), 3000);\nend(MAX);\n\nreturn null;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 465,
+        "y": 500,
+        "wires": [
+            [
+                "6512d6df7c19cd50"
+            ]
+        ],
+        "g": "9e3dbf7ae870765f"
+    },
+    {
+        "id": "6512d6df7c19cd50",
+        "type": "link out",
+        "z": "4bc72a1112cb448c",
+        "name": "common - boot - mqtt",
+        "mode": "link",
+        "links": [
+            "8704b93076a73d7e"
+        ],
+        "x": 665,
+        "y": 500,
+        "wires": [],
+        "g": "9e3dbf7ae870765f"
     },
     {
         "id": "f60de1529c423dee",
